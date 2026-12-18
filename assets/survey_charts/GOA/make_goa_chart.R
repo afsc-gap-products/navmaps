@@ -6,8 +6,8 @@
 #          (1) Create a new branch of the the navmaps repo. Use that branch when updating this script.
 #          (2) Obtain the updated station allocation file (.gpkg) and copy it to
 #              ./output/data/allocation
-#          (3) Update the crab pot storaage shapefile when it's available. An older stand-in file 
-#              can be use duntil the 
+#          (3) Update the crab pot storage shapefile when it's available. An older stand-in file 
+#              can be use until the new file is available.
 #          (4) Update GOA shapefile and plotter files using ./make_layers/make_layers_goa.R
 #          (5) Update filepaths and graphical parameters in the script below.
 #          (6) Run the entire script. PDF charts will be written to ./assets/survey_charts/goa
@@ -68,7 +68,7 @@ ch_humpback_alpha <- 0.3
 
 ch_beluga_color <- "grey20"
 ch_beluga_fill <- c("Cook Inlet Beluga Whales" = "gold2")
-ch_beluga_alpha <- 0.3
+ch_beluga_alpha <- 1
 
 ch_semidi_color <- "grey20"
 ch_semidi_fill <- c("ANWR Semidi Islands" = "black")
@@ -79,7 +79,7 @@ hazards_fill <- hazards_color
 hazards_shape <- 8
 
 performance_color <- c(
-  "Good tow" = "darkgreen", 
+  "Good tow" = "green", 
   "Unsatisfactory" = "red", 
   "Other problems, satisfactory" = "cyan"
 )
@@ -194,7 +194,7 @@ get_chart_limits <- function(row, crs_target = 3338) {
 
 # Load: Standard layers (update filepaths as needed) ----
 
-map_layers <- akgfmaps::get_base_layers(select.region = "goa", set.crs = crs_aea)
+map_layers <- akgfmaps::get_base_layers(select.region = "goa", set.crs = crs_aea, high.resolution.coast = TRUE)
 
 akland <- map_layers$akland
 
@@ -230,16 +230,29 @@ wrecks_obstructions <- dplyr::bind_rows(enc_wrecks, awois_wrecks) |> dplyr::bind
 
 region_boundaries <- read_transform(here::here("assets", "data", "region_boundaries", "nmfs_boundaries.gpkg"))
 
+# Placeholder for future grid
+
+# trawlable_grid <- 
+#   read_transform(here::here("output", "goa", "shapefiles", "goa_trawlable_grid.shp")) |>
+#   dplyr::mutate(
+#     TRAWLABLE = dplyr::case_when(
+#       is.na(TRAWLAB) ~ "Unknown",
+#       TRAWLAB == "N" ~ "Untrawlable",
+#       TRAWLAB == "Y" ~ "Trawlable"
+#     ),
+#     TRAWLABLE = factor(TRAWLABLE, levels = names(trawlable_fill))
+#   )
+
 trawlable_grid <- 
-  read_transform(here::here("output", "goa", "shapefiles", "goa_trawlwable_grid.shp")) |>
-  dplyr::mutate(
-    TRAWLABLE = dplyr::case_when(
-      is.na(TRAWLAB) ~ "Unknown",
-      TRAWLAB == "N" ~ "Untrawlable",
-      TRAWLAB == "Y" ~ "Trawlable"
-    ),
-    TRAWLABLE = factor(TRAWLABLE, levels = names(trawlable_fill))
-  )
+  read_transform(here::here("assets", "data", "trawlable_untrawlable", "goa_trawlwable_grid.shp")) |>
+    dplyr::mutate(
+      TRAWLABLE = dplyr::case_when(
+        is.na(TRAWLAB) ~ "Unknown",
+        TRAWLAB == "N" ~ "Untrawlable",
+        TRAWLAB == "Y" ~ "Trawlable"
+      ),
+      TRAWLABLE = factor(TRAWLABLE, levels = names(trawlable_fill))
+    )
 
 ch_nprw <- read_transform(here::here("assets", "data", "NPRW", "nprwch.shp"))
 
@@ -306,9 +319,9 @@ crabpot_marks <- crabpots |>
 chart_boudaries <- data.frame(
   chart_number = 1:4,
   min_lat  = c(  51.5,   54.5,   57.5,   55.3),
-  max_lat  = c(  56.8,   59.8,   63.0,   60.5),
-  min_lon  = c(-169.5, -159.4, -154.5, -146.8),
-  max_lon  = c(-159.3, -147.5, -141.5, -130.8),
+  max_lat  = c(  56.8,   61.0,   63.0,   60.5),
+  min_lon  = c(-170.1, -159.4, -154.5, -146.8),
+  max_lon  = c(-158.7, -147.5, -141.5, -130.8),
   # Set legend anchor positions
   leg_x    = c(0.02, 0.98, 0.02, 0.02),
   leg_y    = c(0.78, 0.05, 0.96, 0.14),
@@ -678,6 +691,7 @@ build_goa_chart <- function(chart_num, mode = c("pdf", "preview"), year = set_ye
       xlim = lims$xlim,
       ylim = lims$ylim,
       crs = 3338,
+      # datum = sf::st_crs(3395),
       datum = sf::st_crs(4326),
       expand = FALSE,
       label_axes = list(
